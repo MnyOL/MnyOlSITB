@@ -1,7 +1,3 @@
--- =============================================================================
--- MnyOL - Shrek In The Backrooms — ABSOLUTE PREMIUM SUITE (FULLY FIXED)
--- =============================================================================
-
 local CoreGui = game:GetService("CoreGui")
 if CoreGui:FindFirstChild("MnyOL_BackroomsHub") then
     CoreGui.MnyOL_BackroomsHub:Destroy()
