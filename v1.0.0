@@ -1,0 +1,441 @@
+-- =============================================================================
+-- MnyOL - Shrek In The Backrooms — ABSOLUTE PREMIUM SUITE (FULLY FIXED)
+-- =============================================================================
+
+local CoreGui = game:GetService("CoreGui")
+if CoreGui:FindFirstChild("MnyOL_BackroomsHub") then
+    CoreGui.MnyOL_BackroomsHub:Destroy()
+end
+
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+
+local screenGui = Instance.new("ScreenGui", CoreGui)
+screenGui.Name = "MnyOL_BackroomsHub"
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+-- Color Scheme Settings
+local COLOR_MAIN_BG     = Color3.fromRGB(5, 5, 5)
+local COLOR_NEON_ORANGE = Color3.fromRGB(255, 95, 0)
+local COLOR_GLOW_ORANGE = Color3.fromRGB(255, 135, 15)
+local COLOR_DIM_ORANGE   = Color3.fromRGB(70, 25, 0)
+local COLOR_TEXT_DARK    = Color3.fromRGB(0, 0, 0)
+local COLOR_TEXT_LIGHT   = Color3.fromRGB(252, 252, 252)
+
+-- Configuration States
+local menuVisible = true
+local panelCollapsed = false
+local toggleKey = Enum.KeyCode.RightShift
+
+local playerESPActive = false
+local monsterESPActive = false
+local targetWalkSpeed = nil
+local targetJumpPower = nil
+
+-- Main Window Configuration (Top-Right Anchored)
+local mainFrame = Instance.new("Frame", screenGui)
+mainFrame.Size = UDim2.new(0, 365, 0, 385)
+mainFrame.Position = UDim2.new(1, -395, 0, 65)
+mainFrame.BackgroundColor3 = COLOR_MAIN_BG
+mainFrame.BorderSizePixel = 0
+mainFrame.ClipsDescendants = true
+mainFrame.ZIndex = 1
+
+local frameStroke = Instance.new("UIStroke", mainFrame)
+frameStroke.Color = COLOR_NEON_ORANGE
+frameStroke.Thickness = 2
+
+local leftBorderStrip = Instance.new("Frame", mainFrame)
+leftBorderStrip.Size = UDim2.new(0, 12, 1, 0)
+leftBorderStrip.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+leftBorderStrip.BorderSizePixel = 0
+leftBorderStrip.ZIndex = 3
+
+local leftGradient = Instance.new("UIGradient", leftBorderStrip)
+leftGradient.Color = ColorSequence.new(COLOR_NEON_ORANGE, COLOR_DIM_ORANGE)
+leftGradient.Rotation = 90
+
+-- Control Header Bar
+local topHeader = Instance.new("Frame", mainFrame)
+topHeader.Size = UDim2.new(1, -12, 0, 40)
+topHeader.Position = UDim2.new(0, 12, 0, 0)
+topHeader.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+topHeader.BorderSizePixel = 0
+topHeader.ZIndex = 3
+
+local topGradient = Instance.new("UIGradient", topHeader)
+topGradient.Color = ColorSequence.new(COLOR_GLOW_ORANGE, COLOR_NEON_ORANGE)
+
+local title = Instance.new("TextLabel", topHeader)
+title.BackgroundTransparency = 1
+title.Size = UDim2.new(1, -50, 1, 0)
+title.Position = UDim2.new(0, 12, 0, 0)
+title.Text = "MnyOL - Shrek In The Backrooms"
+title.TextColor3 = COLOR_TEXT_DARK
+title.Font = Enum.Font.GothamBold
+title.TextSize = 14
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.ZIndex = 4
+
+local minBtn = Instance.new("TextButton", topHeader)
+minBtn.Size = UDim2.new(0, 40, 0, 40)
+minBtn.Position = UDim2.new(1, -40, 0, 0)
+minBtn.BackgroundTransparency = 1
+minBtn.Text = "V"
+minBtn.TextColor3 = COLOR_TEXT_DARK
+minBtn.Font = Enum.Font.GothamBold
+minBtn.TextSize = 14
+minBtn.ZIndex = 4
+
+minBtn.MouseButton1Click:Connect(function()
+    panelCollapsed = not panelCollapsed
+    local targetHeight = panelCollapsed and 40 or 385
+    minBtn.Text = panelCollapsed and ">" or "V"
+    TweenService:Create(mainFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.new(0, 365, 0, targetHeight)}):Play()
+end)
+
+-- Window Drag System
+local dragging, dragStart, startPos
+topHeader.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = mainFrame.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then dragging = false end
+        end)
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+-- Tab Assembly Engine
+local tabBar = Instance.new("Frame", mainFrame)
+tabBar.Size = UDim2.new(1, -32, 0, 32)
+tabBar.Position = UDim2.new(0, 24, 0, 52)
+tabBar.BackgroundTransparency = 1
+tabBar.ZIndex = 3
+
+local tabLayout = Instance.new("UIListLayout", tabBar)
+tabLayout.FillDirection = Enum.FillDirection.Horizontal
+tabLayout.Padding = UDim.new(0, 2)
+
+local contentFrame = Instance.new("Frame", mainFrame)
+contentFrame.Size = UDim2.new(1, -32, 1, -110)
+contentFrame.Position = UDim2.new(0, 24, 0, 95)
+contentFrame.BackgroundTransparency = 1
+contentFrame.ZIndex = 3
+
+local tabs = {}
+local function createMenuTab(name)
+    local page = Instance.new("Frame", contentFrame)
+    page.Size = UDim2.new(1, 0, 1, 0)
+    page.BackgroundTransparency = 1
+    page.Visible = false
+    tabs[name] = page
+
+    local btn = Instance.new("TextButton", tabBar)
+    btn.Size = UDim2.new(0, 63, 1, 0)
+    btn.BackgroundTransparency = 1
+    btn.Text = name
+    btn.TextColor3 = Color3.fromRGB(115, 115, 115)
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 10
+    btn.ZIndex = 4
+
+    local underline = Instance.new("Frame", btn)
+    underline.Size = UDim2.new(1, 0, 0, 2)
+    underline.Position = UDim2.new(0, 0, 1, -2)
+    underline.BackgroundColor3 = COLOR_NEON_ORANGE
+    underline.Visible = false
+
+    btn.MouseButton1Click:Connect(function()
+        for _, t in pairs(tabs) do t.Visible = false end
+        page.Visible = true
+        for _, child in pairs(tabBar:GetChildren()) do
+            if child:IsA("TextButton") then 
+                child.TextColor3 = Color3.fromRGB(115, 115, 115)
+                child:GetChildren()[1].Visible = false
+            end
+        end
+        btn.TextColor3 = COLOR_NEON_ORANGE
+        underline.Visible = true
+    end)
+    return page
+end
+
+local movementTab = createMenuTab("Movement")
+local visualTab   = createMenuTab("Visuals")
+local teleportTab = createMenuTab("Teleports")
+local serverTab   = createMenuTab("Server")
+local settingsTab = createMenuTab("Settings")
+tabs["Movement"].Visible = true
+
+-- Row Item Rendering Engine
+local function createInterfaceRow(parentFrame, labelText, yOffset, functionalButton)
+    local row = Instance.new("Frame", parentFrame)
+    row.Size = UDim2.new(1, 0, 0, 40)
+    row.Position = UDim2.new(0, 0, 0, yOffset)
+    row.BackgroundTransparency = 1
+
+    local label = Instance.new("TextLabel", row)
+    label.Size = UDim2.new(0.65, 0, 1, 0)
+    label.BackgroundTransparency = 1
+    label.Text = labelText
+    label.TextColor3 = COLOR_TEXT_LIGHT
+    label.Font = Enum.Font.GothamMedium
+    label.TextSize = 12
+    label.TextXAlignment = Enum.TextXAlignment.Left
+
+    if functionalButton then
+        local actionBtn = Instance.new("TextButton", row)
+        actionBtn.Size = UDim2.new(0, 85, 0, 24)
+        actionBtn.Position = UDim2.new(1, -85, 0.5, -12)
+        actionBtn.BackgroundColor3 = Color3.fromRGB(12, 8, 8)
+        actionBtn.Text = "OFF"
+        actionBtn.TextColor3 = Color3.fromRGB(240, 50, 50)
+        actionBtn.Font = Enum.Font.GothamBold
+        actionBtn.TextSize = 10
+
+        local stroke = Instance.new("UIStroke", actionBtn)
+        stroke.Color = Color3.fromRGB(240, 50, 50)
+        stroke.Thickness = 1.2
+        Instance.new("UICorner", actionBtn).CornerRadius = UDim.new(0, 4)
+
+        return actionBtn, stroke
+    end
+    return label
+end
+
+-- Visual State Toggle Utility
+local function updateButtonVisual(btn, stroke, state)
+    local color = state and Color3.fromRGB(40, 230, 110) or Color3.fromRGB(240, 50, 50)
+    btn.Text = state and "ON" or "OFF"
+    TweenService:Create(btn, TweenInfo.new(0.15), {TextColor3 = color}):Play()
+    TweenService:Create(stroke, TweenInfo.new(0.15), {Color = color}):Play()
+end
+
+-- =============================================================================
+-- SECTION: MOVEMENT
+-- =============================================================================
+local speedBtn, speedStroke = createInterfaceRow(movementTab, "walk speed 50", 0, true)
+speedBtn.Text = "APPLY"
+speedBtn.TextColor3 = COLOR_NEON_ORANGE
+speedStroke.Color = COLOR_NEON_ORANGE
+
+speedBtn.MouseButton1Click:Connect(function()
+    targetWalkSpeed = 50
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+        LocalPlayer.Character:FindFirstChildOfClass("Humanoid").WalkSpeed = 50
+    end
+end)
+
+local jumpBtn, jumpStroke = createInterfaceRow(movementTab, "jump boost", 40, true)
+jumpBtn.Text = "APPLY"
+jumpBtn.TextColor3 = COLOR_NEON_ORANGE
+jumpStroke.Color = COLOR_NEON_ORANGE
+
+jumpBtn.MouseButton1Click:Connect(function()
+    targetJumpPower = 85
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+        local humanoid = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        humanoid.UseJumpPower = true
+        humanoid.JumpPower = 85
+    end
+end)
+
+-- =============================================================================
+-- SECTION: VISUALS (ESP ENGINE UPDATER)
+-- =============================================================================
+local pESPBtn, pESPStroke = createInterfaceRow(visualTab, "Player ESP", 0, true)
+pESPBtn.MouseButton1Click:Connect(function()
+    playerESPActive = not playerESPActive
+    updateButtonVisual(pESPBtn, pESPStroke, playerESPActive)
+end)
+
+local mESPBtn, mESPStroke = createInterfaceRow(visualTab, "Monster ESP", 40, true)
+mESPBtn.MouseButton1Click:Connect(function()
+    monsterESPActive = not monsterESPActive
+    updateButtonVisual(mESPBtn, mESPStroke, monsterESPActive)
+end)
+
+local function runESPUpdater()
+    if not playerESPActive then
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p.Character and p.Character:FindFirstChild("PlayerESPHighlight") then
+                p.Character.PlayerESPHighlight:Destroy()
+            end
+        end
+    else
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+                if not p.Character:FindFirstChild("PlayerESPHighlight") then
+                    local hl = Instance.new("Highlight")
+                    hl.Name = "PlayerESPHighlight"
+                    hl.FillColor = Color3.fromRGB(255, 95, 0)
+                    hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+                    hl.FillTransparency = 0.5
+                    hl.OutlineTransparency = 0
+                    hl.Adornee = p.Character
+                    hl.Parent = p.Character
+                end
+            end
+        end
+    end
+
+    if not monsterESPActive then
+        for _, obj in ipairs(workspace:GetDescendants()) do
+            if obj:IsA("Highlight") and obj.Name == "MonsterESPHighlight" then
+                obj:Destroy()
+            end
+        end
+    else
+        for _, obj in ipairs(workspace:GetDescendants()) do
+            if obj:IsA("Model") and obj:FindFirstChildOfClass("Humanoid") and not Players:GetPlayerFromCharacter(obj) then
+                if not obj:FindFirstChild("MonsterESPHighlight") then
+                    local hl = Instance.new("Highlight")
+                    hl.Name = "MonsterESPHighlight"
+                    hl.FillColor = Color3.fromRGB(150, 0, 255)
+                    hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+                    hl.FillTransparency = 0.4
+                    hl.OutlineTransparency = 0
+                    hl.Adornee = obj
+                    hl.Parent = obj
+                end
+            end
+        end
+    end
+end
+
+task.spawn(function()
+    while true do
+        runESPUpdater()
+        task.wait(1)
+    end
+end)
+
+-- =============================================================================
+-- SECTION: TELEPORTS
+-- =============================================================================
+local soonLabel = Instance.new("TextLabel", teleportTab)
+soonLabel.Size = UDim2.new(1, 0, 1, 0)
+soonLabel.BackgroundTransparency = 1
+soonLabel.Text = "Soon its v 1.0.0"
+soonLabel.TextColor3 = COLOR_NEON_ORANGE
+soonLabel.Font = Enum.Font.GothamBold
+soonLabel.TextSize = 24
+soonLabel.TextXAlignment = Enum.TextXAlignment.Center
+soonLabel.TextYAlignment = Enum.TextYAlignment.Center
+
+-- =============================================================================
+-- SECTION: SERVER (FIXED RECURSION EXTENSIONS)
+-- =============================================================================
+local coinBtn, coinStroke = createInterfaceRow(serverTab, "teleport coins", 0, true)
+coinBtn.Text = "BRING COINS"
+coinBtn.TextColor3 = COLOR_NEON_ORANGE
+coinStroke.Color = COLOR_NEON_ORANGE
+
+coinBtn.MouseButton1Click:Connect(function()
+    local character = LocalPlayer.Character
+    local hrp = character and character:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+
+    local coinsRoot = workspace:FindFirstChild("Coins")
+    if coinsRoot then
+        for _, element in ipairs(coinsRoot:GetDescendants()) do
+            if element.Name == "Coin" then
+                if element:IsA("BasePart") then
+                    element.CFrame = hrp.CFrame
+                elseif element:IsA("Model") then
+                    element:PivotTo(hrp.CFrame)
+                end
+            end
+        end
+    end
+end)
+
+local searchBtn, searchStroke = createInterfaceRow(serverTab, "auto search", 40, true)
+searchBtn.Text = "EXECUTE"
+searchBtn.TextColor3 = COLOR_NEON_ORANGE
+searchStroke.Color = COLOR_NEON_ORANGE
+
+searchBtn.MouseButton1Click:Connect(function()
+    local character = LocalPlayer.Character
+    local hrp = character and character:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+
+    local itemsFolder = workspace:FindFirstChild("SearchItems")
+    if itemsFolder then
+        -- FIXED: Scans completely recursively through all subfolders/models
+        for _, prompt in ipairs(itemsFolder:GetDescendants()) do
+            if prompt:IsA("ProximityPrompt") then
+                local interactPart = prompt.Parent
+                if interactPart and interactPart:IsA("BasePart") then
+                    -- Smooth inline relocation pass
+                    hrp.CFrame = interactPart.CFrame * CFrame.new(0, 0, -1.5)
+                    task.wait(0.15) -- Necessary frame delay for physics engine registration
+
+                    -- Automated interaction dispatch
+                    if fireproximityprompt then
+                        fireproximityprompt(prompt)
+                    else
+                        prompt:InputBegan(Enum.KeyCode.E)
+                        task.wait(prompt.HoldDuration + 0.05)
+                        prompt:InputEnded(Enum.KeyCode.E)
+                    end
+                    task.wait(0.1) -- Minimal rest window to prevent anti-cheat triggers
+                end
+            end
+        end
+    end
+end)
+
+-- =============================================================================
+-- SECTION: SETTINGS
+-- =============================================================================
+local menuBindBtn, menuBindStroke = createInterfaceRow(settingsTab, "Toggle Hub Keybind:", 0, true)
+menuBindBtn.Text = toggleKey.Name
+menuBindBtn.TextColor3 = COLOR_NEON_ORANGE
+menuBindStroke.Color = COLOR_NEON_ORANGE
+
+UserInputService.InputBegan:Connect(function(input, processed)
+    if processed then return end
+    if input.KeyCode == toggleKey then
+        menuVisible = not menuVisible
+        mainFrame.Visible = menuVisible
+    end
+end)
+
+RunService.Stepped:Connect(function()
+    if LocalPlayer.Character then
+        local humanoid = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if humanoid then
+            if targetWalkSpeed and humanoid.WalkSpeed ~= targetWalkSpeed then
+                humanoid.WalkSpeed = targetWalkSpeed
+            end
+            if targetJumpPower and humanoid.JumpPower ~= targetJumpPower then
+                humanoid.UseJumpPower = true
+                humanoid.JumpPower = targetJumpPower
+            end
+        end
+    end
+end)
+
+LocalPlayer.CharacterAdded:Connect(function(char)
+    local humanoid = char:WaitForChild("Humanoid", 5)
+    if humanoid then
+        if targetWalkSpeed then humanoid.WalkSpeed = targetWalkSpeed end
+        if targetJumpPower then 
+            humanoid.UseJumpPower = true
+            humanoid.JumpPower = targetJumpPower 
+        end
+    end
+end)
