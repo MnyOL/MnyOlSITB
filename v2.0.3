@@ -1,3 +1,7 @@
+-- =============================================================================
+-- MnyOL - Shrek In The Backrooms
+-- =============================================================================
+
 local CoreGui = game:GetService("CoreGui")
 if CoreGui:FindFirstChild("MnyOL_BackroomsHub") then
     CoreGui.MnyOL_BackroomsHub:Destroy()
@@ -178,7 +182,7 @@ tabs["Movement"].Visible = true
 -- Row Item Rendering Engine
 local function createInterfaceRow(parentFrame, labelText, yOffset, functionalButton)
     local row = Instance.new("Frame", parentFrame)
-    row.Size = UDim2.new(1, 0, 0, 40)
+    row.Size = UDim2.new(1, -8, 0, 40) -- Adjusted right padding for Scrollbar space
     row.Position = UDim2.new(0, 0, 0, yOffset)
     row.BackgroundTransparency = 1
 
@@ -319,17 +323,56 @@ task.spawn(function()
 end)
 
 -- =============================================================================
--- SECTION: TELEPORTS
+-- SECTION: TELEPORTS (SCROLLING MODULE)
 -- =============================================================================
-local soonLabel = Instance.new("TextLabel", teleportTab)
-soonLabel.Size = UDim2.new(1, 0, 1, 0)
-soonLabel.BackgroundTransparency = 1
-soonLabel.Text = "Soon its v 1.0.0"
-soonLabel.TextColor3 = COLOR_NEON_ORANGE
-soonLabel.Font = Enum.Font.GothamBold
-soonLabel.TextSize = 24
-soonLabel.TextXAlignment = Enum.TextXAlignment.Center
-soonLabel.TextYAlignment = Enum.TextYAlignment.Center
+local teleportScroll = Instance.new("ScrollingFrame", teleportTab)
+teleportScroll.Size = UDim2.new(1, 0, 1, 0)
+teleportScroll.BackgroundTransparency = 1
+teleportScroll.BorderSizePixel = 0
+teleportScroll.ScrollBarThickness = 4
+teleportScroll.ScrollBarImageColor3 = COLOR_NEON_ORANGE
+teleportScroll.MidImage = "rbxasset://textures/blackBkgSide.png"
+
+local teleportLocations = {
+    {"Motion", Vector3.new(-949.5, -66.1, -176.1)},
+    {"Lobby", Vector3.new(-138.6, 4.0, -275.8)},
+    {"Pool", Vector3.new(1111.1, 4.0, -463.4)},
+    {"End Pool", Vector3.new(1376.5, 20.0, -396.6)},
+    {"Playplace", Vector3.new(-734.8, 2.4, 1642.7)},
+    {"End Playplace", Vector3.new(-598.5, -23.5, 2302.7)},
+    {"End Backwoods", Vector3.new(-4089.2, -65.6, 6.6)},
+    {"End Inf Garden", Vector3.new(-76.8, 790.0, -2603.3)},
+    {"End The Office", Vector3.new(-495.1, -18.4, -2601.5)},
+    {"End Warehouse", Vector3.new(2023.1, 71.0, 95.7)},
+    {"End Level!", Vector3.new(-1966.0, 6.5, -3207.3)},
+    {"End Level 188", Vector3.new(-2578.6, 30.4, 1538.0)},
+    {"End Pipe", Vector3.new(-2351.9, 4.1, -851.7)},
+    {"End Wooden Kingdom", Vector3.new(3983.1, 281.1, 6085.0)},
+    {"Inf Basement", Vector3.new(1938.7, 14.8, -306.9)},
+    {"End Ikea", Vector3.new(2246.3, 82.0, -2995.1)},
+    {"End Pink Rooms", Vector3.new(828.9, 176.6, -2688.8)}
+}
+
+teleportScroll.CanvasSize = UDim2.new(0, 0, 0, #teleportLocations * 40)
+
+for index, data in ipairs(teleportLocations) do
+    local labelName = data[1]
+    local targetVector = data[2]
+    local yPosition = (index - 1) * 40
+
+    local tpBtn, tpStroke = createInterfaceRow(teleportScroll, labelName, yPosition, true)
+    tpBtn.Text = "TELEPORT"
+    tpBtn.TextColor3 = COLOR_NEON_ORANGE
+    tpStroke.Color = COLOR_NEON_ORANGE
+
+    tpBtn.MouseButton1Click:Connect(function()
+        local character = LocalPlayer.Character
+        local hrp = character and character:FindFirstChild("HumanoidRootPart")
+        if hrp then
+            hrp.CFrame = CFrame.new(targetVector)
+        end
+    end)
+end
 
 -- =============================================================================
 -- SECTION: SERVER (FIXED RECURSION EXTENSIONS)
@@ -370,16 +413,13 @@ searchBtn.MouseButton1Click:Connect(function()
 
     local itemsFolder = workspace:FindFirstChild("SearchItems")
     if itemsFolder then
-        -- FIXED: Scans completely recursively through all subfolders/models
         for _, prompt in ipairs(itemsFolder:GetDescendants()) do
             if prompt:IsA("ProximityPrompt") then
                 local interactPart = prompt.Parent
                 if interactPart and interactPart:IsA("BasePart") then
-                    -- Smooth inline relocation pass
                     hrp.CFrame = interactPart.CFrame * CFrame.new(0, 0, -1.5)
-                    task.wait(0.15) -- Necessary frame delay for physics engine registration
+                    task.wait(0.15)
 
-                    -- Automated interaction dispatch
                     if fireproximityprompt then
                         fireproximityprompt(prompt)
                     else
@@ -387,7 +427,7 @@ searchBtn.MouseButton1Click:Connect(function()
                         task.wait(prompt.HoldDuration + 0.05)
                         prompt:InputEnded(Enum.KeyCode.E)
                     end
-                    task.wait(0.1) -- Minimal rest window to prevent anti-cheat triggers
+                    task.wait(0.1)
                 end
             end
         end
